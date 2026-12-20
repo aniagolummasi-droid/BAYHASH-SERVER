@@ -19,6 +19,26 @@ r.get('/users/count', async (req, res, next) => {
 	try { res.json({ registeredUsers: await User.countDocuments({ role: 'USER' }) }); } catch (error) { next(error); }
 });
 
+r.get('/users', async (req, res, next) => {
+	try {
+		const requestedPage = Number.parseInt(req.query.page, 10);
+		const requestedLimit = Number.parseInt(req.query.limit, 10);
+		const page = Number.isInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
+		const limit = Number.isInteger(requestedLimit) ? Math.min(Math.max(requestedLimit, 1), 100) : 25;
+		const filter = { role: 'USER' };
+		const [users, total] = await Promise.all([
+			User.find(filter)
+				.select('_id name email role isActive createdAt')
+				.sort({ createdAt: -1, _id: -1 })
+				.skip((page - 1) * limit)
+				.limit(limit)
+				.lean(),
+			User.countDocuments(filter),
+		]);
+		res.json({ users, page, limit, total, totalPages: Math.ceil(total / limit) });
+	} catch (error) { next(error); }
+});
+
 r.put('/platform-wallets/:currency', async (req, res, next) => {
 	try {
 		const currency = String(req.params.currency).toUpperCase();
