@@ -19,7 +19,22 @@ const trustedProxyHops = Number(process.env.TRUST_PROXY_HOPS || 0);
 app.set('trust proxy', trustedProxyHops > 0 ? trustedProxyHops : false);
 app.set('view engine', 'ejs');
 app.set('views', path.join(currentDirectory, 'views'));
-app.use(cors({ origin: process.env.CLIENT_ORIGIN || 'http://localhost:5173' }));
+const configuredOrigins = (process.env.CLIENT_ORIGIN || 'http://localhost:5173')
+  .split(',')
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+const allowedOrigins = new Set([
+  ...configuredOrigins,
+  'https://bayhash.vercel.app',
+  'http://localhost:5173',
+]);
+
+app.use(cors({
+  origin(origin, callback) {
+    if (!origin || allowedOrigins.has(origin)) return callback(null, true);
+    return callback(new Error('Origin not allowed'));
+  },
+}));
 app.use(express.json({ limit: '1mb' }));
 
 app.get('/api/health', (req, res) => res.json({ ok: true, mode: 'simulation' }));
