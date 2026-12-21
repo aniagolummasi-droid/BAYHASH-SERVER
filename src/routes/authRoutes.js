@@ -7,6 +7,7 @@ import User from '../models/User.js';
 import Wallet from '../models/Wallet.js';
 import { auth } from '../middlewares/auth.js';
 import { loginAlert, passwordResetConfirmation, passwordResetEmail, registrationWelcome } from '../services/emailService.js';
+import { buildPasswordResetUrl } from '../utils/clientOrigin.js';
 
 const router = Router();
 const passwordRecoveryLimiter = rateLimit({
@@ -55,8 +56,7 @@ router.post('/forgot-password', passwordRecoveryLimiter, async (req, res, next) 
 			user.passwordResetTokenHash = createHash('sha256').update(rawToken).digest('hex');
 			user.passwordResetExpiresAt = new Date(Date.now() + 30 * 60 * 1000);
 			await user.save();
-			const clientOrigin = (process.env.CLIENT_ORIGIN || 'http://localhost:5173').replace(/\/$/, '');
-			const resetUrl = `${clientOrigin}/reset-password?token=${rawToken}`;
+			const resetUrl = buildPasswordResetUrl(rawToken);
 			passwordResetEmail(user.email, resetUrl).catch((error) => console.error('Password reset email failed:', error.message));
 		}
 		res.json({ message: 'If an active account exists for that email, a password reset link will be sent.' });

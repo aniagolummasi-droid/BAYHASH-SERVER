@@ -50,17 +50,20 @@ function htmlMessage(body) {
 }
 
 function mailFrom() {
-	const from = String(process.env.MAIL_FROM || '').trim();
+	const from = String(process.env.MAIL_FROM || '').replace(/[\r\n]+/g, ' ').trim();
 	if (!from) throw new Error('MAIL_FROM is required for HTTPS email providers.');
 	return from;
 }
 
 function brevoSender() {
-	const from = mailFrom();
-	const match = from.match(/^(.*?)\s*<([^<>]+)>$/);
-	if (!match) return { email: from };
-	const name = match[1].trim().replace(/^['"]|['"]$/g, '');
-	return { email: match[2].trim(), ...(name ? { name } : {}) };
+	const from = mailFrom().replace(/[\u0000-\u001f\u007f]/g, ' ').trim();
+	const match = from.match(/^(.*?)\s*<\s*([^<>]+?)\s*>$/);
+	const name = (match?.[1] || 'BAYHASH').trim().replace(/^['"]|['"]$/g, '') || 'BAYHASH';
+	const email = (match?.[2] || from).trim();
+	if (!/^[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+$/.test(email)) {
+		throw new Error('MAIL_FROM must contain a valid sender email address for Brevo.');
+	}
+	return { name, email };
 }
 
 async function providerResponse(response, provider) {

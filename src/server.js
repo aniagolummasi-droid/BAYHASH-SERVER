@@ -15,8 +15,7 @@ import { ensureAdmin, seedPlatformWallets } from './seed/seedDefaults.js';
 
 const app = express();
 const currentDirectory = path.dirname(fileURLToPath(import.meta.url));
-const trustedProxyHops = Number(process.env.TRUST_PROXY_HOPS || 0);
-app.set('trust proxy', trustedProxyHops > 0 ? trustedProxyHops : false);
+app.set('trust proxy', Number(process.env.TRUST_PROXY_HOPS || 1));
 app.set('view engine', 'ejs');
 app.set('views', path.join(currentDirectory, 'views'));
 const configuredOrigins = (process.env.CLIENT_ORIGIN || 'http://localhost:5173')
