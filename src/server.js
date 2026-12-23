@@ -50,10 +50,10 @@ app.use((error, req, res, next) => {
 
 async function seedPlans() {
   const plans = [
-    ['Starter', 25, 499, 2, 24, 24],
-    ['Silver', 500, 4999, 5, 72, 24],
-    ['Gold', 5000, 24999, 12, 168, 24],
-    ['VIP', 25000, 100000, 20, 336, 24],
+    ['Starter', 50, 499, 2, 24, 24],
+    ['Silver', 500, 4999, 3, 72, 24],
+    ['Gold', 5000, 24999, 5, 168, 24],
+    ['VIP', 25000, 100000, 8, 336, 24],
   ];
   for (const [name, minAmount, maxAmount, roiPercent, durationHours, payoutIntervalHours] of plans) {
     await InvestmentPlan.updateOne(
