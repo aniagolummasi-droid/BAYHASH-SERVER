@@ -9,7 +9,8 @@ import walletRoutes from './routes/walletRoutes.js';
 import investmentRoutes from './routes/investmentRoutes.js';
 import adminRoutes from './routes/adminRoutes.js';
 import agentRoutes from './routes/agentRoutes.js';
-import { startPayoutWorker } from './workers/payoutWorker.js';
+import { runPayoutCycle, startPayoutWorker } from './workers/payoutWorker.js';
+import { isAuthorizedCronRequest } from './utils/cronAuth.js';
 import InvestmentPlan from './models/InvestmentPlan.js';
 import { ensureAdmin, seedPlatformWallets } from './seed/seedDefaults.js';
 
@@ -35,6 +36,45 @@ app.use(cors({
   },
 }));
 app.use(express.json({ limit: '1mb' }));
+
+let initializationPromise;
+
+async function initializeApplication() {
+  if (!initializationPromise) {
+    initializationPromise = (async () => {
+      await connectDB();
+      if (process.env.VERCEL !== '1') {
+        await seedPlans();
+        await seedPlatformWallets();
+        await ensureAdmin();
+      }
+    })().catch((error) => {
+      initializationPromise = undefined;
+      throw error;
+    });
+  }
+  return initializationPromise;
+}
+
+app.get('/api/cron/payouts', async (req, res, next) => {
+  if (!process.env.CRON_SECRET) {
+    return res.status(503).json({ message: 'Payout cron is not configured.' });
+  }
+  if (!isAuthorizedCronRequest(req)) {
+    return res.status(401).json({ message: 'Unauthorized.' });
+  }
+
+  try {
+    await initializeApplication();
+    res.json({ ok: true, ...(await runPayoutCycle()) });
+  } catch (error) {
+    next(error);
+  }
+});
+
+app.use((req, res, next) => {
+  initializeApplication().then(() => next()).catch(next);
+});
 
 app.get('/api/health', (req, res) => res.json({ ok: true, mode: 'simulation' }));
 app.get(['/admin', '/admin/dashboard'], (req, res) => res.render('admin'));
@@ -65,16 +105,17 @@ async function seedPlans() {
   console.log('Investment plans ready: Starter, Silver, Gold, VIP');
 }
 
-const port = process.env.PORT || 4000;
-connectDB()
-  .then(async () => {
-    await seedPlans();
-    await seedPlatformWallets();
-    await ensureAdmin();
-    app.listen(port, () => console.log(`BAYHASH API listening on ${port}`));
-    startPayoutWorker();
-  })
-  .catch((error) => {
-    console.error(error);
-    process.exit(1);
-  });
+export default app;
+
+if (process.env.VERCEL !== '1') {
+  const port = process.env.PORT || 4000;
+  initializeApplication()
+    .then(() => {
+      app.listen(port, () => console.log(`BAYHASH API listening on ${port}`));
+      startPayoutWorker();
+    })
+    .catch((error) => {
+      console.error(error);
+      process.exit(1);
+    });
+}

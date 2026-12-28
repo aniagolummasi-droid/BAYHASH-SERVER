@@ -121,26 +121,7 @@ async function sendViaSmtp(to, subject, html) {
 export async function sendEmail(to, subject, body) {
 	if (!to) throw new Error(`Cannot send "${subject}": recipient address is missing.`);
 	const html = htmlMessage(body);
-	const smtpConfigured = Boolean(process.env.SMTP_HOST);
-	const smtpCredentialsConfigured = hasSmtpCredentials();
 	const httpsProviderConfigured = hasHttpsProvider();
-
-	if (isProduction() && !httpsProviderConfigured && !smtpCredentialsConfigured) {
-		throw new Error('Production email is not configured. Set SMTP_HOST/SMTP_USER/SMTP_PASS or RESEND_API_KEY/BREVO_API_KEY and MAIL_FROM in Render.');
-	}
-
-	const shouldTrySmtp = smtpConfigured && (!isProduction() || smtpCredentialsConfigured);
-	if (shouldTrySmtp) {
-		try {
-			return await sendViaSmtp(to, subject, html);
-		} catch (smtpError) {
-			if (!httpsProviderConfigured) {
-				console.error('SMTP email delivery failed:', { code: smtpError.code || 'SMTP_ERROR', message: smtpError.message });
-				throw smtpError;
-			}
-			console.warn('SMTP email delivery failed; trying HTTPS provider fallback:', { code: smtpError.code || 'SMTP_ERROR', message: smtpError.message });
-		}
-	}
 
 	if (httpsProviderConfigured) {
 		try {
@@ -150,8 +131,9 @@ export async function sendEmail(to, subject, body) {
 			throw providerError;
 		}
 	}
-	if (isProduction()) {
-		throw new Error('No production email provider is configured. Configure SMTP credentials or an HTTPS email provider in Render.');
+
+	if (isProduction() && !hasSmtpCredentials()) {
+		throw new Error('Production email is not configured. Set BREVO_API_KEY and MAIL_FROM, or complete SMTP credentials.');
 	}
 	return sendViaSmtp(to, subject, html);
 }
@@ -200,7 +182,7 @@ export const withdrawalRejected = (email, amount, currency, address, reason = ''
 );
 
 export async function verifyEmailTransport() {
-	if (hasHttpsProvider() && (isProduction() || !process.env.SMTP_HOST)) {
+	if (hasHttpsProvider()) {
 		if (!process.env.MAIL_FROM) throw new Error('Set MAIL_FROM to verify the configured HTTPS email provider.');
 		return true;
 	}
